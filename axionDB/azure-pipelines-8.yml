@@ -1,0 +1,104 @@
+pool: sudashan
+
+trigger:
+  - none
+
+variables:
+- group: Axion_Group_variable
+
+# ============================================================
+# Stage 1:  AxionUI_Docker_Image_creation_Push_to_Acr
+# ============================================================
+stages:
+- stage: AxionUI_Docker_Image_creation_Push_to_Acr
+  displayName: AxionUI_Docker_Image_creation_Push_to_Acr
+
+  jobs:
+  - job: AxionUI_Docker_Image_creation_Push_to_Acr
+    displayName: AxionUI_Docker_Image_creation_Push_to_Acr
+
+    steps:
+    - task: Docker@2
+      inputs:
+        containerRegistry: 'docker_svc_connection'
+        repository: 'axionui-service'
+        command: 'buildAndPush'
+        Dockerfile: '$(Build.SourcesDirectory)/axion-ui/Dockerfile'
+        buildContext: '$(Build.SourcesDirectory)/axion-ui'
+        tags: '$(Build.BuildId)'
+        
+        
+
+# ============================================================
+# Stage 2:AxionUI_Tag_Updation
+# ============================================================
+
+- stage: AxionUI_Tag_Updation
+  displayName: AxionUI_Tag_Updation
+
+  jobs:
+    - job: AxionUI_Tag_Updation
+      displayName: AxionUI_Tag_Updation
+      steps:
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: 
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: |
+              $tag = "$(Build.BuildId)"
+                        $repo = "$(Build.SourcesDirectory)"
+              
+                        $files = @(
+                            "axion-ui/helm/values-dev.yaml",
+                            "axion-ui/helm/values-prod.yaml"
+                        )
+              
+                        Set-Location $repo
+              
+                        foreach ($file in $files) {
+              
+                            if (!(Test-Path $file)) {
+                                throw "File not found: $file"
+                            }
+              
+                            Write-Host "Updating $file"
+              
+                            $content = Get-Content $file -Raw
+              
+                            if ($content -notmatch '(?m)^(\s*tags:\s*).+$') {
+                                throw "Tags field not found in $file"
+                            }
+              
+                            $content = $content -replace '(?m)^(\s*tags:\s*).+$', "`${1}`"$tag`""
+              
+                            Set-Content -Path $file -Value $content -Encoding utf8
+                        }
+              
+                        git config user.email "azure-pipeline@devops.com"
+                        git config user.name "Azure DevOps Pipeline"
+              
+                        git add $files
+              
+                        git diff --cached
+              
+                        if (git diff --cached --quiet) {
+                            Write-Host "No changes detected. Skipping commit."
+                        }
+                        else {
+                            git commit -m "Update ingestion image tag to $tag"
+              
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Git commit failed"
+                            }
+              
+                            git push origin HEAD:main
+              
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Git push failed"
+                            }
+                        }
+              
+                        Write-Host "Successfully updated Helm values with tag: $tag"

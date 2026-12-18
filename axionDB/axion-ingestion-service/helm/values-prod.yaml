@@ -1,0 +1,29 @@
+﻿app: ingestion-pod
+replicas: 3
+minReplicas: 1
+
+ports:
+  containerPort: 8000
+  port: 80
+
+image: 
+ repositary: sudarshan.azurecr.io/ingestion-service
+ tags: "45"
+
+
+secretKeyRef:
+  name: ingestion-secret
+
+metadata:
+  name: ingestion-hsa
+
+type: ClusterIP
+namespace: prod
+
+
+
+
+
+
+
+

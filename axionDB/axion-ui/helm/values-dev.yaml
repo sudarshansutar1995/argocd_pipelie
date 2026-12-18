@@ -1,0 +1,32 @@
+﻿
+app: axion-ui
+
+replicaCount: 4
+
+ingress:
+  enabled: true
+  host: axion-ui.sudsutar.site
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 70
+
+ports:
+  containerPort: 80
+  port: 80
+
+image:
+  repository: sudarshan.azurecr.io/axionui-service
+  tags: "48"
+
+metadata:
+  name: axion-ui
+  ingressName: axion-ui-ingress
+
+type: ClusterIP
+
+
+

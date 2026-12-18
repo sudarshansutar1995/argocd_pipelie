@@ -1,0 +1,20 @@
+﻿image: 
+    repositary : sudarshan.azurecr.io/datasimulator-service
+    tags: "46"
+ 
+secretKeyRef:
+    secret_name: simulator-secret
+
+app: datasimulator-service
+
+ports:
+    contPort: 8080
+
+
+type :  ClusterIP
+
+APIURL: http://ingestion.sudsutar.site/api/v1/telemetry/ingest
+
+
+
+

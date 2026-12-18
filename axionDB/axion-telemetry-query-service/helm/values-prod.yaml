@@ -1,0 +1,23 @@
+﻿app: telemetry-pod
+replicas: 3
+minReplicas: 1
+
+ports:
+  containerPort: 8000
+  port: 80
+
+image: 
+ repositary: sudarshan.azurecr.io/axion-telemetary-service
+ tags: "47"
+ 
+
+secretKeyRef:
+  name: telemetry-secret
+
+metadata:
+  name: telemetry-hsa
+  Ingressname: telemetry-ingress
+
+type: ClusterIP
+
+

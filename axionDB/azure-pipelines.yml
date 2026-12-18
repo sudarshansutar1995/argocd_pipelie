@@ -1,0 +1,129 @@
+pool: sudashan
+
+trigger:
+  - none
+
+variables:
+- group: Axion_Group_variable
+
+stages:
+
+# ============================================================
+# Stage 1: Database Connection
+# ============================================================
+- stage: Database_Connection
+  displayName: Database Connection
+
+  jobs:
+  - job: Database_Connection
+    displayName: Database Connection
+
+    steps:
+    - task: AzureCLI@3
+      inputs:
+        connectionType: 'azureRM'
+        azureSubscription: 'sudarshan_svc_conn'
+        scriptType: 'ps'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          Write-Host "Testing PostgreSQL connection..."
+          
+                Write-Host "Checking PostgreSQL port..."
+          
+                $tcp = Test-NetConnection "$(postgresHost)" -Port $(postgresPort) -InformationLevel Quiet
+          
+                if (-not $tcp) {
+                    throw "Cannot reach PostgreSQL on port $(postgresPort)"
+                }
+          
+                Write-Host "Network connection successful."
+          
+                psql "host=$(postgresHost) port=$(postgresPort) dbname=$(postgresDb) user=$(postgresUser) sslmode=require connect_timeout=10" -w -v ON_ERROR_STOP=1 -c "SELECT current_database();"
+          
+                if ($LASTEXITCODE -ne 0) {
+                    throw "PostgreSQL connection failed."
+                }
+          
+                Write-Host "Database connection successful."
+      env:
+         PGPASSWORD: $(postgresPassword)
+
+
+# ============================================================
+# Stage =2: Database Table Creatiob
+# ============================================================
+- stage: Apply_Database_Schema
+  displayName: Apply Database Schema
+
+  jobs:
+  - job: Apply_Database_Schema
+    displayName: Apply Database Schema
+
+    steps:
+    - task: AzureCLI@3
+      inputs:
+        connectionType: 'azureRM'
+        azureSubscription: 'sudarshan_svc_conn'
+        scriptType: 'ps'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          $sqlFiles = @(
+              "$(Build.SourcesDirectory)\axion-database-schema\02-telemetry.sql"
+          )
+          
+          foreach ($sqlFile in $sqlFiles) {
+          
+              if (!(Test-Path $sqlFile)) {
+                  throw "SQL file not found: $sqlFile"
+              }
+          
+              Write-Host "Executing SQL: $sqlFile"
+          
+              & psql `
+                "host=$(postgresHost) port=$(postgresPort) dbname=$(postgresDb) user=$(postgresUser) sslmode=require connect_timeout=10" `
+                -v ON_ERROR_STOP=1 `
+                -X `
+                -f "$sqlFile"
+          
+              if ($LASTEXITCODE -ne 0) {
+                  throw "SQL execution failed: $sqlFile"
+              }
+          
+              Write-Host "Successfully executed: $sqlFile"
+          }
+          
+          Write-Host "Both SQL scripts executed successfully."
+      env:
+        PGPASSWORD: $(postgresPassword)
+# ============================================================
+# Stage 3: Table Varification 
+# ============================================================
+- stage: Apply_Database_showtable 
+  displayName: Apply_Database_showtable 
+
+  jobs:
+  - job: Apply_Database_showtable 
+    displayName: Apply_Database_showtable 
+
+    steps:
+    - task: AzureCLI@3
+      inputs:
+        connectionType: 'azureRM'
+        azureSubscription: 'sudarshan_svc_conn'
+        scriptType: 'ps'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          Write-Host "Showing database table details..."
+           
+                     psql "host=$(postgresHost) port=$(postgresPort) dbname=$(postgresDb) user=$(postgresUser) sslmode=require connect_timeout=10" `
+                       -c "SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name, ordinal_position;"
+           
+                     if ($LASTEXITCODE -ne 0) {
+                         Write-Error "Failed to retrieve database table details."
+                         exit $LASTEXITCODE
+                     }
+           
+                     Write-Host "Database table details retrieved successfully."
+      env:
+        PGPASSWORD: $(postgresPassword)
+
